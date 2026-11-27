@@ -439,6 +439,14 @@ In detail (2026-11-03, as the code expects it):
   "publish the working text as a revision" for the team on the review page (`register-<n>` on main; store `listTags`,
   `createTag`); alternatives shown only with the screen mark (zin's and kvg's nllb/rules/shape are held back until their
   `.tanakh/runs/` carry it; the bar says so); "check links" became a quiet "links moved". Next: `.flags`, then `.choices`.
+- **2026-11-27: make-tanakh-work's publishing to global-tanakh (its user's decisions of 2026-11-26).** Drafts only in the
+  language repos; everything else (store, wiki, questions, notes, review overview) on each work copy's own Hugging Face dataset
+  `<hf-owner>/language-analysis`, overwritten each publish. Settled here: dialect repos `<code>-<variety>` (gsw renamed gsw-be),
+  `language.json` `variety`, checked against the repo's name in CI (`--repo`, else GITHUB_REPOSITORY); a dialect falls back on
+  its language's lexeme glosses. `publisher.json` a list `{publishers: [{login, name, url, analysis}]}` (the single object
+  still read); any listed login writes derived files; a second publisher's drafts come as its own alternative kinds or a
+  re-draft PR. The review page shows each publisher's `<folder>/review_overview.md` read only, as plain text (cached ten
+  minutes). Partial chapters: `partial: "1-3, 26"`, checked to name exactly the verses present; the editor says which.
 
 ## 13. Moving to its own repo (planned 2026-10-31, not done)
 

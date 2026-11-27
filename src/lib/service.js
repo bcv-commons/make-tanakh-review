@@ -7,7 +7,7 @@ import { ALT_FILE, ALT_DIR, altPath, altUnits, readmeLines } from "./alternative
 import { changedVerses } from "./units.js";
 import { readChapter, buildChapter, mergeChapter, verseInfo, display, EXTS, sibling, chapterOf, readStatus, setStatus } from "./chapter.js";
 import { editRows, choiceRows, editsPath, jsonl, vocabulary, draftRun, EDITS_DIR } from "./edits.js";
-import { parseMd, serializeMd } from "./format.js";
+import { parseMd, serializeMd, mdPartial } from "./format.js";
 import { StaleError } from "./store/errors.js";
 import { BOOK_ORDER } from "./config.js";
 import { chapterBreaks } from "./poetry.js";
@@ -61,7 +61,7 @@ const unitsOf = (ch) => (ch ? ch.list : []);
 // `glossFallback`: () => the language's lexeme-glosses table (config.lexemeGlosses), used where the repo has no glosses file.
 export async function load(store, login, file, { index = null, glossFallback = null } = {}) {
   // the reads that do not depend on the user's branch start at once, beside it (on GitHub each read is a request)
-  const later = Promise.all([model(store, MAIN, file), model(store, APPROVED, file), alternatives(store, file), language(store), publisher(store)]);
+  const later = Promise.all([model(store, MAIN, file), model(store, APPROVED, file), alternatives(store, file), language(store), publishers(store)]);
   later.catch(() => {});                                            // awaited below; not an unhandled rejection meanwhile
   const pr = login ? await openPR(store, login) : null;
   const branch = pr ? pr.branch : MAIN;
@@ -73,7 +73,8 @@ export async function load(store, login, file, { index = null, glossFallback = n
   return { branch, pr, units: cur.list, version: cur.versions, main: unitsOf(main),
     approved: unitsOf(approved), verses: verseInfo(cur), ...display(cur), poetry: poem,
     renderings: cur.align && !cur.stale.align ? renderings(index, { book: file.slice(0, 3), verses: cur.verses, align: cur.align.rows }) : {},
-    ...gl, alternatives: alts.list, altsHeld: alts.held, status: readStatus(cur.md.front), language: lang, publisher: pub,
+    ...gl, alternatives: alts.list, altsHeld: alts.held, status: readStatus(cur.md.front), language: lang, publishers: pub,
+    partial: mdPartial(cur.md),
     parts: wordParts(parts ? parts.text : null, cur.verses) };
 }
 
@@ -92,14 +93,20 @@ export async function language(store) {
   try { const j = f && JSON.parse(f.text); return j && typeof j === "object" ? j : null; } catch { return null; }
 }
 
-// Who makes the drafts (`.tanakh/publisher.json`, written by the drafting side): { name, login, url } as far as the file has them
-async function publisher(store) {
-  const f = await store.readFile(MAIN, ".tanakh/publisher.json");
+// Who makes the drafts (`.tanakh/publisher.json`, written by the drafting side, FORMAT.md section 13): the work copies that
+// publish here, [{ name, login, url, analysis }] as far as the file has them ([] without the file). The first form, a single
+// { login, name, url }, is read as a list of one.
+export function readPublishers(text) {
   let j = null;
-  try { j = f && JSON.parse(f.text); } catch { return null; }
-  if (!j || typeof j !== "object") return null;
+  try { j = text && JSON.parse(text); } catch { return []; }
+  if (!j || typeof j !== "object") return [];
+  const list = Array.isArray(j.publishers) ? j.publishers : [j];
   const str = (x) => (typeof x === "string" && x.trim() ? x.trim() : null);
-  return { name: str(j.name), login: str(j.login), url: str(j.url) && /^https:\/\//.test(j.url) ? j.url.trim() : null };
+  return list.filter((p) => p && typeof p === "object" && (str(p.login) || str(p.name))).map((p) => ({ name: str(p.name), login: str(p.login),
+    url: str(p.url) && /^https:\/\//.test(p.url) ? p.url.trim() : null, analysis: str(p.analysis) }));
+}
+export async function publishers(store) {
+  return readPublishers((await store.readFile(MAIN, ".tanakh/publisher.json"))?.text);
 }
 
 // The chapter's alternative drafts on main (FORMAT.md section 9), read only: [{ kind, about, built, verses }] by kind, each with

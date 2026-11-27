@@ -261,14 +261,26 @@ function altsOf(i, u) {
 }
 
 // The chapter's status (FORMAT.md section 1), its labels in the language: edited like the text, in the proposal; the date of the
-// version is set by the save. Who made the drafts (.tanakh/publisher.json) below it.
+// version is set by the save. Who made the drafts (.tanakh/publisher.json) below it, and, for a partial chapter, which verses
+// are drafted so far (the others come later, as pull requests by the publisher).
+export const publisherLine = (pubs) => {
+  const list = (pubs || []).filter((p) => p.name || p.login);
+  if (!list.length) return null;
+  const parts = [];
+  list.forEach((p, i) => {
+    if (i) parts.push(i === list.length - 1 ? " and " : ", ");
+    parts.push(p.url ? el("a", { href: p.url, rel: "noopener" }, p.name || p.login) : p.name || p.login);
+  });
+  return el("div", { class: "muted pub" }, "Drafts made by ", ...parts);
+};
+export const partialLine = (partial) => partial && partial.verses
+  ? el("div", { class: "muted pub" }, `Verses ${partial.text} drafted so far; the others come later.`) : null;
 const STATUS_KEYS = ["maturity", "translation", "exegesis", "literary", "date"];
 function statusBlock() {
   const st = S.status || { keys: [], values: {}, labels: [] };
   const keys = [...new Set([...STATUS_KEYS, ...st.keys])];
   const val = (k) => (k in S.statusEdits ? S.statusEdits[k] : st.values[k] ?? "");
   const label = (k) => st.labels[STATUS_KEYS.indexOf(k)] || k;
-  const pub = S.publisher && (S.publisher.name || S.publisher.login);
   const box = el("details", { class: "status" }, el("summary", {}, [val("maturity"), val("date")].filter(Boolean).join(" · ") || "Status",
     Object.keys(S.statusEdits).length ? el("span", { class: "note" }, " (changed)") : null),
     el("div", { class: "sgrid" }, keys.map((k) => [el("label", { for: `st-${k}` }, label(k)),
@@ -276,7 +288,7 @@ function statusBlock() {
         : el("input", { id: `st-${k}`, value: val(k), readonly: !canEdit(), oninput: (e) => {
           S.statusEdits[k] = e.target.value; if (!S.dirty) { S.dirty = true; renderBar(); }
         } })])),
-    pub ? el("div", { class: "muted pub" }, "Drafts made by ", S.publisher.url ? el("a", { href: S.publisher.url, rel: "noopener" }, pub) : pub) : null);
+    publisherLine(S.publishers), partialLine(S.partial));
   if (Object.keys(S.statusEdits).length) box.open = true;
   return box;
 }

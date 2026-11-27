@@ -7,7 +7,7 @@ import { JSDOM } from "jsdom";
 const dom = new JSDOM(`<div id="bar"></div><div id="editor"></div><div id="dialog"></div>`, { url: "http://localhost/" });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage });
 globalThis.fetch = async () => ({ ok: true, status: 200, json: async () => ({ version: {}, pr: { number: 3, status: "open" } }) });
-const { start } = await import("../src/client/editor.js");
+const { start, publisherLine, partialLine } = await import("../src/client/editor.js");
 
 const A = "060010010011-060010010061", B = "060010010071-060010010141", C = "060010020011-060010020051", E = "060010030011-060010030021";
 const units = [
@@ -68,4 +68,14 @@ test("a verse whose text is edited: links re-projected on save, then shown as to
   assert.match(document.querySelector("#v1 .vstat.moved").textContent, /links moved/);
   assert.match(document.querySelector("#bar").textContent, /proposal #3/);
   assert.equal(document.querySelector("#v1 .poem"), null);                  // placed on the old text: not shown
+});
+
+test("who made the drafts (several publishers) and a partial chapter's verses", () => {
+  const line = publisherLine([{ name: "make-tanakh-work", url: "https://github.com/x/w" }, { login: "b" }, { login: "c" }]);
+  assert.equal(line.textContent, "Drafts made by make-tanakh-work, b and c");
+  assert.equal(line.querySelector("a").href, "https://github.com/x/w");
+  assert.equal(publisherLine([]), null);
+  assert.equal(partialLine({ text: "1-3, 26", verses: [1, 2, 3, 26] }).textContent, "Verses 1-3, 26 drafted so far; the others come later.");
+  assert.equal(partialLine(null), null);
+  assert.equal(partialLine({ text: "x", error: "..." }), null);
 });

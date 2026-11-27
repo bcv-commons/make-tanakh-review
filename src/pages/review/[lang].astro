@@ -3,9 +3,9 @@
 // working text differs from the approved one (team approves). Anyone can read this page.
 import Base from "../../layouts/Base.astro";
 import Nav from "../../components/Nav.astro";
-import { storeFor, languageName, rememberLanguage } from "../../lib/config.js";
+import { storeFor, languageName, rememberLanguage, reviewOverview } from "../../lib/config.js";
 import { currentUser } from "../../lib/session.js";
-import { proposal, awaitingApproval, roles, language, revisions } from "../../lib/service.js";
+import { proposal, awaitingApproval, roles, language, revisions, publishers } from "../../lib/service.js";
 import { byVerse, atoms } from "../../lib/units.js";
 const { lang } = Astro.params;
 const user = await currentUser(Astro.cookies);
@@ -13,8 +13,10 @@ const store = await storeFor(lang, user);
 Object.assign(Astro.locals, { store, storeLang: lang });                  // the menu (Nav) reads through it too
 if (!store) return new Response("No such language", { status: 404 });
 // the parts of the page side by side (on GitHub each read is a request)
-const [me, prs, waiting, langInfo, revs] = await Promise.all([roles(store, user?.login), store.listPRs(), awaitingApproval(store), language(store),
-  revisions(store)]);
+const [me, prs, waiting, langInfo, revs, pubs] = await Promise.all([roles(store, user?.login), store.listPRs(), awaitingApproval(store), language(store),
+  revisions(store), publishers(store)]);
+// each publisher's overview for the reviewers, read only from its analysis on Hugging Face (FORMAT.md section 13)
+const overviews = await Promise.all(pubs.map(async (p) => ({ ...p, overview: p.analysis ? await reviewOverview(p.analysis) : null })));
 const open = await Promise.all(prs.filter((p) => p.status === "open" || p.status === "conflict").map(async (p) => ({ ...p, files: await proposal(store, p) })));
 const done = prs.filter((p) => p.status === "merged" || p.status === "closed").slice(-10).reverse();
 const label = (list) => { const a = atoms(list); return list.map((u, i) => ({ ...u, label: a[i] })); };
@@ -87,6 +89,17 @@ const name = languageName(lang);
       )}
     </section>
   ))}
+
+  {overviews.some((p) => p.overview) && (<>
+    <h2>From the drafting side</h2>
+    {overviews.filter((p) => p.overview).map((p) => (
+      <details class="overview">
+        <summary>{p.name || p.login}: overview for the reviewers</summary>
+        <p class="muted">Read only, from <a href={p.overview.url} rel="noopener">its analysis on Hugging Face</a>; replaced with each publish.</p>
+        <pre>{p.overview.text}</pre>
+      </details>
+    ))}
+  </>)}
 
   <h2>Published for the drafting side</h2>
   <p class="muted">The team marks the working text as a revision; the drafting side takes in its edits, choices and register from

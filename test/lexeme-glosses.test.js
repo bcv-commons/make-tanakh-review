@@ -35,3 +35,27 @@ test("lexemeGlosses: the pinned file, cached; 404 remembered; a failure retried"
   assert.equal((await C.lexemeGlosses("eng")).language, "eng");                            // from the disk, no fetch
   assert.ok(!calls.some((u) => u.includes("iso=eng")));
 });
+
+test("a dialect's repo (gsw-be) falls back on its language's editions; the publisher's overview from Hugging Face", async () => {
+  const calls = [];
+  C.useFetch(async (url) => {
+    calls.push(url);
+    if (url.includes("iso=gsw")) return new Response(JSON.stringify({ format: "lexeme-glosses/1", lexemes: {} }), { status: 200 });
+    if (url.endsWith("/gsw-be/review_overview.md")) return new Response("# Overview\n\nGEN 1: ready.\n", { status: 200 });
+    return new Response("no", { status: 404 });
+  });
+  assert.ok(await C.lexemeGlosses("gsw-be"));
+  assert.ok(calls.some((u) => u.includes("iso=gsw/top.json")));
+  assert.equal(await C.lexemeGlosses("gsw-Bern"), null);
+  assert.deepEqual(C.overviewUrls("hf://datasets/larsgson/language-analysis/gsw-be"), {
+    raw: "https://huggingface.co/datasets/larsgson/language-analysis/resolve/main/gsw-be/review_overview.md",
+    page: "https://huggingface.co/datasets/larsgson/language-analysis/blob/main/gsw-be/review_overview.md" });
+  assert.equal(C.overviewUrls("hf://datasets/a/b").raw, "https://huggingface.co/datasets/a/b/resolve/main/review_overview.md");
+  for (const bad of ["https://huggingface.co/datasets/a/b", "hf://datasets/a/b/../c", "hf://models/a/b", "hf://datasets/a"]) assert.equal(C.overviewUrls(bad), null, bad);
+  const o = await C.reviewOverview("hf://datasets/larsgson/language-analysis/gsw-be");
+  assert.match(o.text, /GEN 1: ready/);
+  const n = calls.length;
+  await C.reviewOverview("hf://datasets/larsgson/language-analysis/gsw-be");
+  assert.equal(calls.length, n);                                                           // kept ten minutes
+  assert.equal(await C.reviewOverview("hf://datasets/larsgson/language-analysis/none"), null);
+});

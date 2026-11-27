@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { LocalGitStore } from "./store/local-git.js";
 import { GitHubStore, appTokens } from "./store/github.js";
+import { isoOf } from "./format.js";
 
 const GH = { appId: "MTR_GITHUB_APP_ID", privateKey: "MTR_GITHUB_PRIVATE_KEY", clientId: "MTR_GITHUB_CLIENT_ID",
   clientSecret: "MTR_GITHUB_CLIENT_SECRET", org: "MTR_GITHUB_ORG" };
@@ -179,8 +180,9 @@ export async function sourceIndex(book) {
 // a network failure is retried after ten minutes.
 export const LEXEME_GLOSSES = { dataset: "bcv-commons/lexeme-alignments", revision: "6f169dba153fa6c1a67083bcfe24a81bba1c2857" };
 const tops = new Map();
-export async function lexemeGlosses(iso) {
-  if (!/^[a-z]{3}$/.test(iso || "")) return null;
+export async function lexemeGlosses(lang) {
+  const iso = isoOf(lang);                                          // a dialect's repo (gsw-be) falls back on its language's editions
+  if (!iso) return null;
   const hit = tops.get(iso);
   if (hit && (hit.table || hit.missing || Date.now() - hit.at < 600e3)) return hit.table;
   const file = path.join(DATA, "lexeme-glosses", LEXEME_GLOSSES.revision, `${iso}.json`);
@@ -200,4 +202,32 @@ export async function lexemeGlosses(iso) {
   if (table && table.format !== "lexeme-glosses/1") table = null;
   tops.set(iso, { table, missing, at: Date.now() });
   return table;
+}
+
+// A publisher's overview for the reviewers (`review_overview.md`, FORMAT.md section 13), read only, from its analysis on Hugging
+// Face: `analysis` = hf://datasets/<owner>/<dataset>/<folder>, the file `<folder>/review_overview.md` at the dataset's main (it is
+// overwritten with every publish, no history). { text, url (the page to read it on) } or null; kept ten minutes, at most 1 MB.
+const HF_ANALYSIS = /^hf:\/\/datasets\/([A-Za-z0-9][\w.-]*)\/([\w.-]+)((?:\/[\w.-]+)*)$/;
+export function overviewUrls(analysis) {
+  const m = HF_ANALYSIS.exec(analysis || "");
+  if (!m || /(^|\/)\.\.?(\/|$)/.test(m[3])) return null;
+  const at = `${m[1]}/${m[2]}`, file = `${m[3].replace(/^\//, "")}${m[3] ? "/" : ""}review_overview.md`;
+  return { raw: `https://huggingface.co/datasets/${at}/resolve/main/${file}`, page: `https://huggingface.co/datasets/${at}/blob/main/${file}` };
+}
+const overviews = new Map();
+export async function reviewOverview(analysis) {
+  const u = overviewUrls(analysis);
+  if (!u) return null;
+  const hit = overviews.get(u.raw);
+  if (hit && Date.now() - hit.at < 600e3) return hit.value;
+  let value = null;
+  try {
+    const r = await http(u.raw, { signal: AbortSignal.timeout(5000) });
+    if (r.ok) {
+      const text = await r.text();
+      if (text.length <= 1 << 20) value = { text, url: u.page };
+    }
+  } catch { /* offline or slow: none this time */ }
+  overviews.set(u.raw, { value, at: Date.now() });
+  return value;
 }

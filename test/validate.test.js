@@ -84,6 +84,40 @@ test("edit records and language.json: their form", () => {
   assert.ok(!n.some((x) => /github\.com/.test(x.msg)));                               // the editor's own records: no notice
 });
 
+test("dialects, publishers and partial chapters (2026-11-27, with make-tanakh-work)", () => {
+  const L = (j) => ({ ".tanakh/language.json": JSON.stringify({ name: "Bernese German", bcp47: "gsw", ...j }) });
+  const probs = (extra, repoName) => validate(repo(undefined, extra), { keys: KEYS, repo: repoName }).errors.map((e) => e.msg);
+  // the repository is <code> or <code>-<variety>; language.json keeps the ISO code
+  assert.deepEqual(probs(L({ code: "gsw", variety: "be" }), "gsw-be"), []);
+  assert.deepEqual(probs(L({ code: "dan" }), "dan"), []);
+  assert.match(probs(L({ code: "gsw" }), "gsw-be")[0], /repository is gsw-be, the file says gsw/);
+  assert.match(probs(L({ code: "gsw", variety: "Bern!" }), null)[0], /variety/);
+  assert.match(probs(L({ code: "gsw-be" }), "gsw-be")[0], /ISO 639-3/);
+  // publishers: a list; the first form (one object) still reads; each login once, analysis on Hugging Face
+  const P = (j) => ({ ".tanakh/publisher.json": JSON.stringify(j) });
+  const two = { publishers: [{ login: "mtw-bot", name: "make-tanakh-work", url: "https://github.com/x/y", analysis: "hf://datasets/larsgson/language-analysis/gsw-be" },
+    { login: "other-bot", analysis: "hf://datasets/someone/language-analysis" }] };
+  assert.deepEqual(probs(P(two)), []);
+  assert.deepEqual(probs(P({ login: "mtg-bot", name: "make-tanakh-grammar" })), []);
+  assert.match(probs(P({ publishers: [{ login: "a" }, { login: "a" }] }))[0], /a twice/);
+  assert.match(probs(P({ publishers: [{ login: "a", analysis: "https://huggingface.co/x" }] }))[0], /analysis/);
+  assert.match(probs(P({ publishers: [] }))[0], /at least one/);
+  const derived = (author) => validate(repo(undefined, P(two)), { keys: KEYS, changed: ["JOS/JOS_001.parts"], author }).notices.some((x) => /derived/.test(x.msg));
+  assert.equal(derived("other-bot"), false);                                         // any listed publisher writes them
+  assert.equal(derived("ann"), true);
+  // a partial chapter: the line names exactly the verses in the text
+  const t = chapterFiles();
+  const part = (line, drop) => {
+    const c = { ...t, md: t.md.replace("chapter: 1\n", `chapter: 1\n${line}\n`) };
+    return problems(repo(c)).filter((x) => /partial/.test(x));
+  };
+  assert.deepEqual(part('partial: "1-2"'), []);
+  assert.match(part('partial: "1"')[0], /in the text, not listed: 2/);
+  assert.match(part('partial: "1-3"')[0], /not in the text: 3/);
+  assert.match(part("partial: 1-2")[0], /quoted/);
+  assert.match(part('partial: "2-1"')[0], /cannot read/);
+});
+
 test(".parts: derived, a verse hash per row (stale = a notice), one cell per token, the pieces give the token", async () => {
   const { createHash } = await import("node:crypto");
   const h = (ref, t) => createHash("sha256").update(`${ref}\t${t}`, "utf8").digest("hex").slice(0, 8);

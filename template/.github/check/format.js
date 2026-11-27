@@ -120,6 +120,27 @@ export function mdStatus(md) {
 
 function readJson(s) { try { return JSON.parse(s); } catch { return s; } }
 
+// A partial chapter (FORMAT.md section 1): the front matter line `partial: "1-3, 26"` names the verses drafted so far. null when
+// the line is absent; { text, verses: [numbers, ascending] } or { text, error } when it cannot be read.
+export function mdPartial(md) {
+  const line = md.front.find((l) => /^partial:/.test(l));
+  if (!line) return null;
+  const raw = line.replace(/^partial:\s*/, ""), text = /^"/.test(raw) ? readJson(raw) : null;
+  if (typeof text !== "string" || text === raw || !text.trim()) return { text: raw, error: 'partial: a quoted list of verses, e.g. "1-3, 26"' };
+  const verses = new Set();
+  for (const part of text.split(",").map((s) => s.trim())) {
+    const m = /^(\d+)(?:-(\d+))?$/.exec(part);
+    const a = m && Number(m[1]), b = m && Number(m[2] || m[1]);
+    if (!m || a < 1 || b < a || b - a > 200) return { text, error: `partial: cannot read ${JSON.stringify(part)} (verses or ranges, e.g. "1-3, 26")` };
+    for (let v = a; v <= b; v++) verses.add(v);
+  }
+  return { text, verses: [...verses].sort((x, y) => x - y) };
+}
+
+// A language repository's name (FORMAT.md section 11): the ISO 639-3 code, or the code and a place tag (`gsw-be`, `bar-wien`).
+export const REPO_NAME = /^([a-z]{3})(?:-([a-z0-9]{2,8}))?$/;
+export const isoOf = (name) => REPO_NAME.exec(name || "")?.[1] || null;
+
 // ---- sidecars: a header of `# ` lines (one of them `# text <sha256>`), then rows keyed by verse
 function splitHeader(text) {
   const header = [], rows = [];

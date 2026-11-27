@@ -1,14 +1,15 @@
 // The checks of FORMAT.md section 6, run by .github/workflows/validate.yml on every pull request and every push to main and
 // approved. Validation only: it reads the repository and never writes a file.
 //
-//   node .github/check/validate.mjs <repo root> [--keys keys.json] [--changed changed.txt] [--author <login>]
+//   node .github/check/validate.mjs <repo root> [--keys keys.json] [--changed changed.txt] [--author <login>] [--repo <name>]
 //
 // --keys: the clause keys of the pinned layout per verse (layout_keys.py); without it the keys are not checked (said once).
 // --changed: the files a pull request changes (one per line); files other than chapter files are named in a notice.
 // Alternative drafts (`.tanakh/alternatives/<kind>/<BOOK>/<BOOK>_<CCC>.*`, FORMAT.md section 9) are chapters too and get every
 // chapter check, plus their own front matter keys.
-// --author: the pull request's author; a pull request by anyone but the publisher (.tanakh/publisher.json `login`) that touches
-// the derived files (the alternatives, .tanakh/runs/, .tanakh/clause-features.json, .parts) gets a notice.
+// --author: the pull request's author; a pull request by anyone but a publisher (.tanakh/publisher.json `publishers[].login`) that
+// touches the derived files (the alternatives, .tanakh/runs/, .tanakh/clause-features.json, .parts) gets a notice.
+// --repo: the repository's name (default: from GITHUB_REPOSITORY), which .tanakh/language.json must match.
 // The edit records (.tanakh/edits/, FORMAT.md section 10) and .tanakh/language.json (section 11) are checked for their form.
 // format.js and vendor/tokenize.js are copies of make-tanakh-review's src/lib/format.js and src/lib/vendor/tokenize.js (its
 // tests keep them identical); the tokeniser is the published reference of bcv-commons/compact-alignments.
@@ -19,6 +20,7 @@ import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import {
   parseMd, mdVerses, parseUnits, unitId, parseNotes, headerHash, hashInput, tokenize, tokenSpans, cleanText, refKey, PROFILES, ALIGN_ITEM,
+  mdPartial, REPO_NAME,
 } from "./format.js";
 
 const CHAPTER = /^([A-Z0-9]{3})\/\1_(\d{3})\.(md|units|notes|align|parts)$/;
@@ -50,7 +52,7 @@ const lineOf = (text, prefix) => { const i = text.split("\n").findIndex((l) => l
 
 // files: Map(path -> text). keys: { BOOK: { "c:v": ["first-last", "first-last/2", ...] } } or null. changed: [path] or null.
 // Returns { errors: [{ file, line, msg }], notices: [{ file, msg }], chapters }.
-export function validate(files, { keys = null, changed = null, author = null } = {}) {
+export function validate(files, { keys = null, changed = null, author = null, repo = null } = {}) {
   const errors = [], notices = [];
   const err = (file, msg, line) => errors.push({ file, line, msg });
   const chapters = new Map();
@@ -60,7 +62,8 @@ export function validate(files, { keys = null, changed = null, author = null } =
     const a = ALT.exec(file);
     if (a) { const base = file.replace(/\.\w+$/, ""); if (!chapters.has(base)) chapters.set(base, { book: a[2], ch: Number(a[3]), alt: a[1] }); chapters.get(base)[a[4]] = text; continue; }
     if (file.startsWith(".tanakh/edits/")) { checkEdits(file, text, err); continue; }
-    if (file === ".tanakh/language.json") { checkLanguage(file, text, err); continue; }
+    if (file === ".tanakh/language.json") { checkLanguage(file, text, err, repo); continue; }
+    if (file === ".tanakh/publisher.json") { checkPublishers(file, text, err); continue; }
     if (file.startsWith(ALT_DIR)) { if (file !== ALT_README) err(file, "not a file of the alternative drafts: .tanakh/alternatives/ holds README.md and <kind>/<BOOK>/<BOOK>_<CCC>.md, .units, .notes, .align (FORMAT.md section 9)"); continue; }
     const m = CHAPTER.exec(file);
     if (m) { const base = file.replace(/\.\w+$/, ""); if (!chapters.has(base)) chapters.set(base, { book: m[1], ch: Number(m[2]) }); chapters.get(base)[m[3]] = text; continue; }
@@ -93,6 +96,15 @@ export function validate(files, { keys = null, changed = null, author = null } =
       if (Number(v.ref.split(":")[0]) !== c.ch) err(f("md"), `verse ${v.ref} is not in chapter ${c.ch}`, line);
       if (v.text !== cleanText(v.text)) err(f("md"), `verse ${v.ref}: white space as the converter writes it (single spaces, none at the ends, no tab)`, line);
       count.set(v.ref, tokenize(v.text).length);
+    }
+    const part = mdPartial(md);
+    if (part && part.error) err(f("md"), part.error, lineOf(c.md, "partial:"));
+    else if (part) {
+      const have = verses.map((v) => Number(v.ref.split(":")[1])).filter((n) => Number.isInteger(n));
+      const said = new Set(part.verses), missing = part.verses.filter((n) => !have.includes(n)), extra = have.filter((n) => !said.has(n));
+      if (missing.length || extra.length) err(f("md"), `partial: ${JSON.stringify(part.text)} does not match the verses in the text`
+        + `${missing.length ? ` (not in the text: ${missing.join(", ")})` : ""}${extra.length ? ` (in the text, not listed: ${extra.join(", ")})` : ""}`
+        + "; a chapter with all its verses has no partial line", lineOf(c.md, "partial:"));
     }
     const hash = sha256(hashInput(verses));
     const verseIn = (ext, ref, line) => { if (count.has(ref)) return true; err(f(ext), `verse ${ref} is not in the text`, line); return false; };
@@ -181,11 +193,10 @@ export function validate(files, { keys = null, changed = null, author = null } =
   for (const b of unchecked) notices.push({ file: b, msg: `${b}: not in the pinned Hebrew layout, its clause keys are not checked` });
 
   if (changed) {
-    let pub = null;
-    try { pub = JSON.parse(files.get(".tanakh/publisher.json") || "null")?.login || null; } catch { /* no publisher named */ }
+    const pubs = publisherLogins(files.get(".tanakh/publisher.json"));
     const derived = changed.filter((p) => p && DERIVED(p));
-    if (derived.length && !(author && pub && author === pub))
-      notices.push({ file: "", msg: `this pull request${author ? ` by ${author}` : ""} changes derived files (${derived.length}: the alternatives, .tanakh/runs/, clause-features.json, .parts): only the publisher${pub ? ` (${pub})` : ""} writes them, they are never edited` });
+    if (derived.length && !(author && pubs.includes(author)))
+      notices.push({ file: "", msg: `this pull request${author ? ` by ${author}` : ""} changes derived files (${derived.length}: the alternatives, .tanakh/runs/, clause-features.json, .parts): only the publishers${pubs.length ? ` (${pubs.join(", ")})` : ""} write them, they are never edited` });
     const other = changed.filter((p) => p && !CHAPTER.test(p) && !DERIVED(p) && !EDITS.test(p));
     if (other.length) notices.push({ file: "", msg: `this pull request changes files other than chapter files (${other.join(", ")}): it is merged on github.com, not in the editor` });
   }
@@ -272,14 +283,45 @@ function checkEdits(file, text, err) {
   });
 }
 
-// .tanakh/language.json: { code, name, native?, bcp47 }
-function checkLanguage(file, text, err) {
+// .tanakh/language.json: { code, variety?, name, native?, bcp47 }; with the repository's name known (--repo, or GITHUB_REPOSITORY
+// in CI), the name must be `<code>` or `<code>-<variety>`.
+function checkLanguage(file, text, err, repo) {
   let j;
   try { j = JSON.parse(text); } catch { err(file, "not JSON"); return; }
   if (!j || typeof j !== "object") { err(file, "an object { code, name, native, bcp47 }"); return; }
   if (!/^[a-z]{3}$/.test(j.code || "")) err(file, "code: the ISO 639-3 code (three letters), as the repository is named");
+  if (j.variety !== undefined && !/^[a-z0-9]{2,8}$/.test(j.variety)) err(file, "variety: the place tag of a dialect's repository (2 to 8 lower-case letters or digits, e.g. be, wien)");
+  const want = j.variety ? `${j.code}-${j.variety}` : j.code;
+  if (repo && REPO_NAME.test(repo) && typeof j.code === "string" && repo !== want) err(file, `the repository is ${repo}, the file says ${want} (code${j.variety ? " and variety" : ""}): the repository is named <code> or <code>-<variety>`);
   if (typeof j.name !== "string" || !j.name.trim()) err(file, "name: the language's name in English");
   try { if (typeof j.bcp47 !== "string" || Intl.getCanonicalLocales(j.bcp47).length !== 1) throw 0; } catch { err(file, "bcp47: the language tag for spell checking and fonts (da, kse, ...)"); }
+}
+
+// .tanakh/publisher.json (FORMAT.md section 13): { publishers: [{ login, name?, url?, analysis? }] }, the work copies that publish
+// drafts here. The logins of the listed publishers (an unreadable file names none; the old single { login, ... } is read too).
+const ANALYSIS = /^hf:\/\/datasets\/[A-Za-z0-9][\w.-]*\/[\w.-]+(\/[\w.-]+)*$/;
+function publisherList(text) {
+  let j;
+  try { j = JSON.parse(text || "null"); } catch { return null; }
+  if (!j || typeof j !== "object") return null;
+  return Array.isArray(j.publishers) ? j.publishers : typeof j.login === "string" ? [j] : null;
+}
+const publisherLogins = (text) => (publisherList(text) || []).map((p) => p && p.login).filter((l) => typeof l === "string" && l);
+function checkPublishers(file, text, err) {
+  let j;
+  try { j = JSON.parse(text); } catch { err(file, "not JSON"); return; }
+  if (j && !Array.isArray(j.publishers) && typeof j.login === "string") j = { publishers: [j] };   // the first form, one publisher
+  if (!j || !Array.isArray(j.publishers) || !j.publishers.length) { err(file, "an object { publishers: [{ login, name, url, analysis }] } with at least one publisher"); return; }
+  const seen = new Set();
+  j.publishers.forEach((p, i) => {
+    const at = `publishers[${i}]`;
+    if (!p || typeof p !== "object") { err(file, `${at}: an object { login, name, url, analysis }`); return; }
+    if (typeof p.login !== "string" || !/^[A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?(\[bot\])?$/.test(p.login)) err(file, `${at}: login, the GitHub account that opens the publisher's pull requests`);
+    else if (seen.has(p.login)) err(file, `${at}: ${p.login} twice`); else seen.add(p.login);
+    if (p.name !== undefined && (typeof p.name !== "string" || !p.name.trim())) err(file, `${at}: name, a non-empty string`);
+    if (p.url !== undefined && !/^https:\/\/\S+$/.test(p.url)) err(file, `${at}: url, an https:// address`);
+    if (p.analysis !== undefined && !ANALYSIS.test(p.analysis)) err(file, `${at}: analysis, hf://datasets/<owner>/<dataset>[/<folder>]`);
+  });
 }
 
 // ---- the command line
@@ -308,7 +350,8 @@ function main(argv) {
   }
   const keys = opt("--keys") ? JSON.parse(fs.readFileSync(opt("--keys"), "utf8")) : null;
   const changed = opt("--changed") ? fs.readFileSync(opt("--changed"), "utf8").split("\n").filter(Boolean) : null;
-  const { errors, notices, chapters } = validate(files, { keys, changed, author: opt("--author") });
+  const repo = opt("--repo") || (process.env.GITHUB_REPOSITORY || "").split("/")[1] || null;
+  const { errors, notices, chapters } = validate(files, { keys, changed, author: opt("--author"), repo });
   const gh = !!process.env.GITHUB_ACTIONS, esc = (s) => String(s).replace(/%/g, "%25").replace(/\r/g, "%0D").replace(/\n/g, "%0A");
   for (const n of notices) console.log(gh ? `::notice${n.file ? ` file=${n.file}` : ""}::${esc(n.msg)}` : `notice: ${n.file ? `${n.file}: ` : ""}${n.msg}`);
   for (const e of errors) console.log(gh ? `::error file=${e.file}${e.line ? `,line=${e.line}` : ""}::${esc(e.msg)}` : `${e.file}${e.line ? `:${e.line}` : ""}: ${e.msg}`);

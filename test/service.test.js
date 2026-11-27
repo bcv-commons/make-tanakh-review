@@ -166,3 +166,12 @@ for (const [kind, fresh] of Object.entries(STORES)) {
     assert.equal(await S.openPR(st(), "ann"), null);
   });
 }
+
+test("publisher.json: a list of publishers; the first form (one object) read as a list of one", () => {
+  assert.deepEqual(S.readPublishers(JSON.stringify({ login: "mtg-bot", name: "make-tanakh-grammar", url: "http://x" })),
+    [{ name: "make-tanakh-grammar", login: "mtg-bot", url: null, analysis: null }]);
+  assert.deepEqual(S.readPublishers(JSON.stringify({ publishers: [{ login: "a", analysis: "hf://datasets/o/d/gsw-be" }, {}, { name: "B", url: "https://b" }] })),
+    [{ name: null, login: "a", url: null, analysis: "hf://datasets/o/d/gsw-be" }, { name: "B", login: null, url: "https://b", analysis: null }]);
+  assert.deepEqual(S.readPublishers(null), []);
+  assert.deepEqual(S.readPublishers("{x"), []);
+});
