@@ -85,7 +85,7 @@ test("edit records and language.json: their form", () => {
 });
 
 test("dialects, publishers and partial chapters (2026-11-27, with make-tanakh-work)", () => {
-  const L = (j) => ({ ".tanakh/language.json": JSON.stringify({ name: "Bernese German", bcp47: "gsw", ...j }) });
+  const L = (j) => ({ ".tanakh/language.json": JSON.stringify({ name: "Bernese German", bcp47: j.variety ? `${j.code}-x-${j.variety}` : j.code, ...j }) });
   const probs = (extra, repoName) => validate(repo(undefined, extra), { keys: KEYS, repo: repoName }).errors.map((e) => e.msg);
   // the repository is <code> or <code>-<variety>; language.json keeps the ISO code
   assert.deepEqual(probs(L({ code: "gsw", variety: "be" }), "gsw-be"), []);
@@ -93,6 +93,16 @@ test("dialects, publishers and partial chapters (2026-11-27, with make-tanakh-wo
   assert.match(probs(L({ code: "gsw" }), "gsw-be")[0], /repository is gsw-be, the file says gsw/);
   assert.match(probs(L({ code: "gsw", variety: "Bern!" }), null)[0], /variety/);
   assert.match(probs(L({ code: "gsw-be" }), "gsw-be")[0], /ISO 639-3/);
+  // the official tag (BCP 47): the code's language, a dialect's place
+  const T = (code, variety, bcp47) => probs({ ".tanakh/language.json": JSON.stringify({ code, ...(variety ? { variety } : {}), name: "X", bcp47 }) }, null);
+  for (const [c, v, t] of [["gsw", "be", "gsw-CH-u-sd-chbe"], ["bar", "wien", "bar-AT-u-sd-at9"], ["bar", "opf", "bar-DE-u-sd-deby-x-opf"],
+    ["pfl", "kurpf", "pfl-DE-x-kurpf"], ["dan", null, "da"], ["dan", null, "dan"], ["acm", null, "acm"], ["bcc", null, "bcc"], ["ava", null, "av"]])
+    assert.deepEqual(T(c, v, t), [], t);
+  assert.match(T("dan", null, "de")[0], /language de is not the code dan \(or da\)/);
+  assert.match(T("gsw", "be", "gsw")[0], /names its place/);
+  assert.match(T("pfl", "kurpf", "pfl-x-pfalz")[0], /not the variety kurpf/);
+  assert.match(T("pfl", null, "pfl-DE-x-kurpf")[0], /no variety/);
+  assert.match(T("dan", null, "not a tag!")[0], /official language tag/);
   // publishers: a list; the first form (one object) still reads; each login once, analysis on Hugging Face
   const P = (j) => ({ ".tanakh/publisher.json": JSON.stringify(j) });
   const two = { publishers: [{ login: "mtw-bot", name: "make-tanakh-work", url: "https://github.com/x/y", analysis: "hf://datasets/larsgson/language-analysis/gsw-be" },

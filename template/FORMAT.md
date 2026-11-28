@@ -247,14 +247,26 @@ the proposal is merged. One file per save, so two proposals never touch the same
 
 ```json
 { "code": "dan", "name": "Danish", "native": "dansk", "bcp47": "da" }
-{ "code": "gsw", "variety": "be", "name": "Bernese German", "native": "Bärndütsch", "bcp47": "gsw" }
+{ "code": "gsw", "variety": "be", "name": "Bernese Swiss German", "native": "Bärndütsch", "bcp47": "gsw-CH-u-sd-chbe" }
 ```
 
 `code` the ISO 639-3 code; `variety` (optional, agreed with make-tanakh-work 2026-11-27) a dialect's place tag, 2 to 8
 lower-case letters or digits (`be`, `wien`, `opf`, `kurpf`). The repository is named `<code>`, or `<code>-<variety>` for a
 dialect (`gsw-be`, `bar-wien`; a plain code stays plain: `dan`, `pfl`). The place tag is ours, not a BCP 47 subtag: `be` is
 Bern, while BCP 47's `BE` is Belgium, so `bcp47` never takes it over. `name` in English, naming the dialect where there is one;
-`native` optional; `bcp47` the tag for spell checking and fonts (the two-letter code where there is one). A dialect's editor
+`native` optional (left out while unknown, never empty).
+
+`bcp47` is the official language tag (BCP 47, agreed with make-tanakh-work 2026-11-28), shown to every reviewer beside the
+short name: the editor's top bar, and part by part on the review page. The repository's name never changes; the tag may, when
+a better one exists (a registered variant), in a pull request. Its rules (checked in CI):
+- its language subtag, as written, is `code` or the code's two-letter form (`da` for `dan`, `av` for `ava`); the precise
+  individual code stays (`bcc`, not the macrolanguage `bal` that some libraries rewrite it to);
+- a plain language carries no place; a region may follow where it helps (`pt-BR`);
+- a dialect's tag names its place: the country, then `-u-sd-<ISO 3166-2 subdivision>` where the place is one (Bern
+  `gsw-CH-u-sd-chbe`, Vienna `bar-AT-u-sd-at9`); otherwise private use with the variety, after the nearest subdivision when
+  the place lies within one (Upper Palatinate `bar-DE-u-sd-deby-x-opf`, the Electoral Palatinate `pfl-DE-x-kurpf`).
+
+The publisher keeps the tags: it writes `language.json` with the first push and keeps the list of planned repositories. A dialect's editor
 falls back on its language's glosses (section 8: lexeme-aligner's editions of `code`). Written when the repository is made
 by the publisher with the first push (the repository itself: `tools/new_languages.sh`).
 

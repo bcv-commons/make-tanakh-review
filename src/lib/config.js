@@ -44,6 +44,8 @@ const langInfo = new Map();
 export function rememberLanguage(lang, info) { if (info && typeof info === "object") langInfo.set(lang, info); }
 export const languageName = (lang) => langInfo.get(lang)?.name || LANG_NAMES[lang] || lang;
 export const languageTag = (lang) => langInfo.get(lang)?.bcp47 || LANG_TAGS[lang] || lang;
+// the official tag as the repo states it (language.json), or null when the repo has not been read yet
+export const statedTag = (lang) => (typeof langInfo.get(lang)?.bcp47 === "string" ? langInfo.get(lang).bcp47 : null);
 
 // Tanakh books in the order of the English Bible (the drafts' order); used to sort books in menus
 export const BOOK_ORDER = ["GEN", "EXO", "LEV", "NUM", "DEU", "JOS", "JDG", "RUT", "1SA", "2SA", "1KI", "2KI", "1CH", "2CH", "EZR", "NEH",

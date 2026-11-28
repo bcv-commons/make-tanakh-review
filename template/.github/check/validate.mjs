@@ -294,7 +294,19 @@ function checkLanguage(file, text, err, repo) {
   const want = j.variety ? `${j.code}-${j.variety}` : j.code;
   if (repo && REPO_NAME.test(repo) && typeof j.code === "string" && repo !== want) err(file, `the repository is ${repo}, the file says ${want} (code${j.variety ? " and variety" : ""}): the repository is named <code> or <code>-<variety>`);
   if (typeof j.name !== "string" || !j.name.trim()) err(file, "name: the language's name in English");
-  try { if (typeof j.bcp47 !== "string" || Intl.getCanonicalLocales(j.bcp47).length !== 1) throw 0; } catch { err(file, "bcp47: the language tag for spell checking and fonts (da, kse, ...)"); }
+  let tag = null;
+  try { if (typeof j.bcp47 !== "string" || Intl.getCanonicalLocales(j.bcp47).length !== 1) throw 0; tag = new Intl.Locale(j.bcp47); } catch { err(file, "bcp47: the official language tag, BCP 47 (da, gsw-CH-u-sd-chbe, pfl-DE-x-kurpf, ...)"); }
+  if (tag && typeof j.code === "string") {
+    // its language is the code, or the code's two-letter form (dan: da); a dialect's tag names its place, a plain language's none
+    let two = null;
+    try { const c = Intl.getCanonicalLocales(j.code)[0]; if (c.length === 2) two = c; } catch { /* not a tag */ }
+    const language = j.bcp47.split("-")[0].toLowerCase();         // as written: Intl's reading maps bcc to bal, dik to din
+    if (language !== j.code && language !== two) err(file, `bcp47: its language ${language} is not the code ${j.code}${two ? ` (or ${two})` : ""}`);
+    const lower = j.bcp47.toLowerCase(), sd = /-u-(?:[a-z0-9]{2,8}-)*?sd-[a-z0-9]{3,8}/.test(lower), x = /(?:^|-)x-(.+)$/.exec(lower);
+    if (j.variety && !sd && !x) err(file, `bcp47: a dialect's tag names its place: -u-sd-<ISO 3166-2 subdivision> where there is one (gsw-CH-u-sd-chbe), else -x-${j.variety} (pfl-DE-x-kurpf)`);
+    if (j.variety && x && !x[1].split("-").includes(j.variety)) err(file, `bcp47: the private use part -x-${x[1]} is not the variety ${j.variety}`);
+    if (!j.variety && (sd || x)) err(file, "bcp47: a place in the tag, but no variety: a dialect's repository is <code>-<variety>");
+  }
 }
 
 // .tanakh/publisher.json (FORMAT.md section 13): { publishers: [{ login, name?, url?, analysis? }] }, the work copies that publish

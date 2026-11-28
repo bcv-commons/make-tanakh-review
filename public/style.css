@@ -115,3 +115,5 @@ details.status summary { cursor: pointer; }
 details.overview { margin: 8px 0; }
 details.overview summary { cursor: pointer; }
 details.overview pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 60vh; overflow: auto; font-size: 13px; padding: 8px; border: 1px solid var(--line); border-radius: 4px; }
+.nav .ltag { font: 12px/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--muted); text-decoration: none; padding: 2px 6px; border: 1px solid var(--line); border-radius: 4px; max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ltag-full { overflow-wrap: anywhere; }

@@ -7,6 +7,7 @@ import { storeFor, languageName, rememberLanguage, reviewOverview } from "../../
 import { currentUser } from "../../lib/session.js";
 import { proposal, awaitingApproval, roles, language, revisions, publishers } from "../../lib/service.js";
 import { byVerse, atoms } from "../../lib/units.js";
+import { tagParts } from "../../lib/langtag.js";
 const { lang } = Astro.params;
 const user = await currentUser(Astro.cookies);
 const store = await storeFor(lang, user);
@@ -99,6 +100,13 @@ const name = languageName(lang);
         <pre>{p.overview.text}</pre>
       </details>
     ))}
+  </>)}
+
+  {langInfo && typeof langInfo.bcp47 === "string" && (<>
+    <h2 id="language">Language</h2>
+    <p>{langInfo.name}{langInfo.native ? ` (${langInfo.native})` : ""}. Short name here: <code>{lang}</code>. Official language tag
+      (BCP 47): <code class="ltag-full">{langInfo.bcp47}</code></p>
+    <ul class="muted">{tagParts(langInfo.bcp47, langInfo.name).map((p) => <li><code>{p.code}</code> {p.what}</li>)}</ul>
   </>)}
 
   <h2>Published for the drafting side</h2>
