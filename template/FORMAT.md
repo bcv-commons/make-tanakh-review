@@ -256,7 +256,7 @@ dialect (`gsw-be`, `bar-wien`; a plain code stays plain: `dan`, `pfl`). The plac
 Bern, while BCP 47's `BE` is Belgium, so `bcp47` never takes it over. `name` in English, naming the dialect where there is one;
 `native` optional; `bcp47` the tag for spell checking and fonts (the two-letter code where there is one). A dialect's editor
 falls back on its language's glosses (section 8: lexeme-aligner's editions of `code`). Written when the repository is made
-(`tools/init_language.sh`).
+by the publisher with the first push (the repository itself: `tools/new_languages.sh`).
 
 ## 12. Word parts (`<BOOK>_<CCC>.parts`, derived; make-tanakh-parts/1, agreed with make-tanakh-grammar 2026-11-10)
 
