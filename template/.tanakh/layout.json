@@ -7,8 +7,9 @@
  },
  "greek-nt-clause-layout": {
   "dataset": "bcv-commons/greek-nt-clause-layout",
-  "revision": "22143094001c176a868e55f6f10dc2da1866b2f8",
-  "licence": "CC BY 4.0 (MACULA Greek)"
+  "revision": "5149284dd1bd92f54c6a77d0e1a98defbcc228cb",
+  "licence": "CC BY 4.0: the segmentation (clause, seg, first, last, words) and MACULA Greek's clause fields, as the card states from this revision; nothing share-alike is used here",
+  "attribution": "Greek New Testament Clause Layout (v0.11), bcv-commons, CC BY 4.0. Syntax: MACULA Greek, Clear Bible / Biblica (CC BY 4.0)"
  },
  "spine": {
   "release": "lexeme-spine-macula-2026-10-12",

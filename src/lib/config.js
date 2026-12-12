@@ -47,10 +47,16 @@ export const languageTag = (lang) => langInfo.get(lang)?.bcp47 || LANG_TAGS[lang
 // the official tag as the repo states it (language.json), or null when the repo has not been read yet
 export const statedTag = (lang) => (typeof langInfo.get(lang)?.bcp47 === "string" ? langInfo.get(lang).bcp47 : null);
 
-// Tanakh books in the order of the English Bible (the drafts' order); used to sort books in menus
-export const BOOK_ORDER = ["GEN", "EXO", "LEV", "NUM", "DEU", "JOS", "JDG", "RUT", "1SA", "2SA", "1KI", "2KI", "1CH", "2CH", "EZR", "NEH",
+// Tanakh books in the order of the English Bible (the drafts' order), then the New Testament's (2026-12-12); used to sort books
+// in menus
+export const TANAKH_BOOKS = ["GEN", "EXO", "LEV", "NUM", "DEU", "JOS", "JDG", "RUT", "1SA", "2SA", "1KI", "2KI", "1CH", "2CH", "EZR", "NEH",
   "EST", "JOB", "PSA", "PRO", "ECC", "SNG", "ISA", "JER", "LAM", "EZK", "DAN", "HOS", "JOL", "AMO", "OBA", "JON", "MIC", "NAM", "HAB",
   "ZEP", "HAG", "ZEC", "MAL"];
+export const NT_BOOKS = ["MAT", "MRK", "LUK", "JHN", "ACT", "ROM", "1CO", "2CO", "GAL", "EPH", "PHP", "COL", "1TH", "2TH", "1TI", "2TI",
+  "TIT", "PHM", "HEB", "JAS", "1PE", "2PE", "1JN", "2JN", "3JN", "JUD", "REV"];
+export const BOOK_ORDER = [...TANAKH_BOOKS, ...NT_BOOKS];
+// the source language of a book: "grc" (the Greek New Testament) or "hbo" (the Tanakh, Hebrew and Aramaic)
+export const sourceLang = (book) => (NT_BOOKS.includes(book) ? "grc" : "hbo");
 
 // The language codes: locally the bare repos under MTR_DATA/repos; on GitHub the repositories the App is installed on with the
 // topic `global-tanakh` (PLAN.md 15.2 point 5), public ones only: a reader who is not signed in reads them through the App.
@@ -98,7 +104,7 @@ export const MACULA_HEBREW = { repo: "Clear-Bible/macula-hebrew", commit: "47db2
 const ccc = (chapter) => String(chapter).padStart(3, "0");
 // MACULA's file of a chapter: WLC/lowfat/<nn>-<Book>-<ccc>-lowfat.xml (Hosea's book part is written HOS there)
 export const maculaFile = (book, chapter) => {
-  const i = BOOK_ORDER.indexOf(book);
+  const i = TANAKH_BOOKS.indexOf(book);
   return i < 0 ? null : `WLC/lowfat/${String(i + 1).padStart(2, "0")}-${book === "HOS" ? "HOS" : book.toLowerCase().replace(/[a-z]/, (x) => x.toUpperCase())}-${ccc(chapter)}-lowfat.xml`;
 };
 // { morpheme id: gloss } from a MACULA lowfat file: every <w xml:id="o<id>" ... gloss="..."> (attributes in any order)
@@ -134,8 +140,9 @@ async function keep(dir, name, url, parse) {
 }
 
 export async function hebrew(book, chapter) {
-  const none = { book, chapter, verses: {} };
+  const none = { book, chapter, lang: sourceLang(book), verses: {} };
   if (!BOOK_ORDER.includes(book) || !Number.isInteger(chapter) || chapter < 1 || chapter > 150) return none;
+  if (NT_BOOKS.includes(book)) return greek(book, chapter, none);
   const H = HEBREW, M = MACULA_HEBREW;
   const [ch, glosses] = await Promise.all([
     keep(`tanakh-hebrew/${H.revision}`, `${book}/${ccc(chapter)}.json`,
@@ -154,6 +161,19 @@ export async function hebrew(book, chapter) {
     w.gloss = parts.join(" ");
   }
   return out;
+}
+
+// The Greek side of a New Testament chapter (2026-12-12), in the same shape: per verse the greek-nt-clause-layout's segments
+// (key: the layout's `clause`, or the line's `first`), each word's MACULA Greek id, Nestle 1904 surface, English gloss and content
+// flag, built by tools/build_hebrew.py from the pinned layout and lexeme spine (both CC BY 4.0). Published at GREEK once it is
+// on Hugging Face (`revision` set); until then, and without the network, DATA/hebrew/<BOOK>/<CCC>.json from that tool.
+export const GREEK = { dataset: "bcv-commons/greek-nt-clauses", revision: null };
+async function greek(book, chapter, none) {
+  const G = GREEK, name = `${book}/${ccc(chapter)}.json`;
+  const ch = G.revision ? await keep(`greek-nt/${G.revision}`, name,
+    `https://huggingface.co/datasets/${G.dataset}/resolve/${G.revision}/data/${name}`, JSON.parse) : null;
+  if (ch && typeof ch.verses === "object") return { ...ch, lang: "grc" };
+  try { return { ...JSON.parse(fs.readFileSync(path.join(DATA, "hebrew", book, `${ccc(chapter)}.json`), "utf8")), lang: "grc" }; } catch { return none; }
 }
 
 // compact-alignments' source index of a book ({ keys, fn }: "BOOK c:v" -> [MACULA key, ...]; the .align ordinals count these

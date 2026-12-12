@@ -34,19 +34,19 @@ jobs:
         with:
           python-version: "3.12"
 
-      - name: pyarrow (reads the layout)
+      - name: pyarrow (reads the layouts)
         run: python -m pip install --quiet pyarrow==20.0.0
 
-      - name: the pinned layout revision
+      - name: the pinned layout revisions
         id: pin
-        run: echo "rev=$(python -c 'import json; print(json.load(open(".tanakh/layout.json"))["hebrew-clause-layout"]["revision"])')" >> "$GITHUB_OUTPUT"
+        run: echo "rev=$(python -c 'import json; l = json.load(open(".tanakh/layout.json")); print(l["hebrew-clause-layout"]["revision"][:12] + "-" + l.get("greek-nt-clause-layout", {}).get("revision", "")[:12])')" >> "$GITHUB_OUTPUT"
 
       - uses: actions/cache@v4
         with:
           path: ~/.cache/tanakh-layout
-          key: hebrew-clause-layout-${{ steps.pin.outputs.rev }}
+          key: clause-layouts-${{ steps.pin.outputs.rev }}
 
-      - name: clause keys of the pinned layout
+      - name: clause keys of the pinned layouts
         run: python .github/check/layout_keys.py . "$RUNNER_TEMP/keys.json" --cache ~/.cache/tanakh-layout
 
       - name: files this pull request changes

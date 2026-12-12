@@ -3,7 +3,7 @@
 // signed in, the user edits their own proposal (or main, until the first save makes one).
 import Base from "../../../../layouts/Base.astro";
 import Nav from "../../../../components/Nav.astro";
-import { storeFor, hebrew, sourceIndex, lexemeGlosses, languageName, languageTag, rememberLanguage } from "../../../../lib/config.js";
+import { storeFor, hebrew, sourceIndex, sourceLang, lexemeGlosses, languageName, languageTag, rememberLanguage } from "../../../../lib/config.js";
 import { currentUser } from "../../../../lib/session.js";
 import { load, chapterPath, roles } from "../../../../lib/service.js";
 const { lang, book, ch } = Astro.params;
@@ -19,10 +19,11 @@ if (!d) return new Response("No such chapter", { status: 404 });
 rememberLanguage(lang, d.language);
 Astro.cookies.set("mtr_last", `${lang}/${book}/${Number(ch)}`, { path: "/", sameSite: "lax", maxAge: 60 * 60 * 24 * 365 });
 const heb = (await sideData)[0].verses;
+const SRC = sourceLang(book) === "grc" ? "Greek" : "Hebrew";
 const data = {
   lang, file, book, chapter: Number(ch), user: user && { login: user.login, agreed: !!user.agreed, ...(await roles(store, user.login)) },
   branch: d.branch, pr: d.pr && { number: d.pr.number, status: d.pr.status }, units: d.units,
-  version: d.version, main: d.main, approved: d.approved, hebrew: heb,
+  version: d.version, main: d.main, approved: d.approved, hebrew: heb, source: sourceLang(book),
   verses: d.verses, title: d.title, headings: d.headings, notes: d.notes, poetry: d.poetry,
   renderings: d.renderings, glosses: d.glosses, glossSource: d.glossSource, langName: languageName(lang), langTag: languageTag(lang),
   status: d.status, publishers: d.publishers, partial: d.partial,
@@ -35,18 +36,18 @@ const data = {
   <details class="help">
     <summary>How to edit</summary>
     <ul>
-      <li>Each box is one clause of the translation, next to the Hebrew clause it renders. Change the words freely.</li>
+      <li>Each box is one clause of the translation, next to the {SRC} clause it renders. Change the words freely.</li>
       <li>Type <kbd>#</kbd> where a clause should be <b>split</b> in two (or put the cursor there and press ✂).</li>
       <li>Type <kbd>%</kbd> as the <b>first</b> letter to join a clause with the one before, or as the <b>last</b> letter to join it
         with the one after (or press ⤒ / ⤓). Joins stay within a verse.</li>
       <li>A real <kbd>#</kbd> or <kbd>%</kbd> in the text: type <kbd>\#</kbd>, <kbd>\%</kbd>.</li>
       <li><b>Save</b> (Ctrl+S) makes your edits a proposal; a reviewer merges it into the working text. Edits are CC0.</li>
-      <li>Each verse's words are linked to the Hebrew. When you change a verse's text, its links are carried over to your new
+      <li>Each verse's words are linked to the {SRC}. When you change a verse's text, its links are carried over to your new
         wording on save (words you replaced lose theirs) and the verse says <b>links moved</b> until someone checks them.</li>
       <li>Where the drafting side has split the words into their parts, the parts stand faintly under each clause (<b>word
         parts</b> in the bar); parts in bold are known forms. Edit whole words only: the parts are made again from your text.</li>
       <li>Notes from the drafters stand under their verse: T text-critical, E exegetical, H cross-reference, N to the reviewers.</li>
-      <li>Where the chapter has <b>other drafts</b> (made by other methods), each one's words for the same Hebrew clause stand under the
+      <li>Where the chapter has <b>other drafts</b> (made by other methods), each one's words for the same {SRC} clause stand under the
         box (<b>use</b> puts them in the box). Words of the box that no other draft has in this clause are shaded strongly, words
         only some have lightly: places to look at first, not errors.</li>
     </ul>

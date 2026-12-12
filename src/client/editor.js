@@ -63,7 +63,7 @@ function renderBar() {
     if (S.pr) bar.append(el("button", { onclick: bringInMain, title: "Merge the working text's newer changes into your proposal" }, "Bring in the working text"));
   }
   const opt = (v, label) => el("option", { value: v, selected: S.glosses === v }, label);
-  bar.append(el("label", { class: "toggle", title: "What stands under each Hebrew word" }, "glosses ",
+  bar.append(el("label", { class: "toggle", title: `What stands under each ${S.source === "grc" ? "Greek" : "Hebrew"} word` }, "glosses ",
     el("select", { onchange: (e) => { S.glosses = e.target.value; localSet("mtr-glosses", S.glosses); render(); } },
       opt("da", S.langName || "the translation"), opt("en", "English (MACULA)"), opt("0", "none"))));
   if ((S.alternatives || []).length) {
@@ -111,11 +111,12 @@ function hebrewCell(verse, u, seen) {
   // the loaded alignment still fits the verse: its links say which content words are rendered
   const live = verseTexts(S.units.filter((x) => x.ref === u.ref))[u.ref] === S.loadedText[u.ref];
   const info = (S.verses || {})[u.ref] || {}, known = live && !info.stale && !!info.profile && Object.keys(S.renderings || {}).length > 0;
-  const cell = el("div", { class: "heb", dir: "rtl", lang: "he" });
+  const greek = S.source === "grc";
+  const cell = el("div", { class: `heb${greek ? " grc" : ""}`, dir: greek ? "ltr" : "rtl", lang: greek ? "grc" : "he" });
   for (const b of u.bases) {
     const key = clauseKey(b), c = piece(verse, b);
     if (!c) { cell.append(el("div", { class: "muted", dir: "ltr" }, `(clause ${key})`)); continue; }
-    if (seen.has(b)) { cell.append(el("div", { class: "cont", dir: "ltr" }, "… the same Hebrew clause, continued")); continue; }
+    if (seen.has(b)) { cell.append(el("div", { class: "cont", dir: "ltr" }, `… the same ${greek ? "Greek" : "Hebrew"} clause, continued`)); continue; }
     seen.add(b);
     // a later piece of a clause another clause interrupts (`/2`, `/3`: FORMAT.md section 3): its own words, and which clause it continues
     const first = /\/\d+$/.test(b) ? Object.keys(S.hebrew || {}).map(Number).sort((x, y) => x - y)
@@ -155,7 +156,7 @@ function notesOf(ref) {
 function poemOf(ref, text) {
   const br = (S.poetry || {})[ref];
   if (!br || !br.length || text !== S.loadedText[ref]) return null;
-  return el("div", { class: "poem", title: "The verse in the Hebrew's poetry lines" },
+  return el("div", { class: "poem", title: `The verse in the ${S.source === "grc" ? "Greek" : "Hebrew"}'s poetry lines` },
     poemLines(text, br).map((l) => el("div", { class: `pl l${Math.min(l.level, 3)}` }, l.text)));
 }
 
@@ -214,7 +215,7 @@ function render(focus = null, caret = null) {
     const span = [at, at + u.text.trim().length];
     at = span[1] + 1;
     block.append(el("div", { class: `row${changed ? " changed" : ""}` }, heb,
-      el("div", { class: "tgt" }, el("span", { class: "lab", title: "Hebrew clause(s) this unit renders" }, labels[i]),
+      el("div", { class: "tgt" }, el("span", { class: "lab", title: `${S.source === "grc" ? "Greek" : "Hebrew"} clause(s) this unit renders` }, labels[i]),
         el("div", { class: "boxwrap" }, paint(el("div", { class: "mirror", "data-i": i, "aria-hidden": "true" }), u), ta), tools,
         partsOf(verse, span, texts[verse]),
         S.alts === "all" ? altsOf(i, u) : null)));

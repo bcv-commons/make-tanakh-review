@@ -243,7 +243,7 @@ In detail (2026-11-03, as the code expects it):
   verse text not as the converter writes it, note kinds other than T E H N, unreadable `.align` items, front matter whose
   `book`/`chapter` do not match the file. All 299 seeded chapters pass with the real keys. `tools/init_language.sh` now makes
   `format` a required check on both branches. Found on the way: `alignPositions` skipped `+pos>ord` items (fixed). The Greek
-  layout has no `clause_key`: NT keys are not checked yet.
+  layout's `clause` column gives NT keys the same way (2026-12-12 entry).
 - **Poetry lines (2026-11-02, handover step 5; FORMAT.md section 5):** `src/lib/poetry.js` places `.tanakh/poetry/<BOOK>.json`
   in a chapter: `clause` lines at the unit's first token; other lines through the `.align` ordinals, which count
   compact-alignments' `_index/<BOOK>_keys.json` / `_fn_keys.json` (`tools/fetch_index.mjs` -> `$MTR_DATA/index`, sha-checked).
@@ -466,6 +466,29 @@ In detail (2026-11-03, as the code expects it):
    `pnpm install`, `pnpm test`, `pnpm build`, `pnpm dev` checked there; the user makes the first commit and push.
 6. Here afterwards: the folder and its `.gitignore` line removed; RELATIONS.md gets the editor's place among the repos (the user's
    decision); CLAUDE.local.md and memory updated; seeding scripts that stay in the lab point at the new repo through a setting.
+- **2026-11-30: research's "which rule is at work where" (make-tanakh-research's note, on the user's word of the same day:
+  reviewers see why a word is there and can switch a rule off or add an exception in the editor).** Answered with the
+  formats (FORMAT.md sections 16 and 17, proposed): one `.trace` sidecar per chapter (the trace of 2026-11-17 with `by` per
+  word), ids and token indexes only, no draft text, so it may sit in any team's repo; the unit is the word, the clause list
+  is derived from it; decisions that wrote nothing come as `gaps`; the facts for "not when" in the same file, read only when
+  the why view opens. The reviewer's files in `.tanakh/rules/`: `wrong.tsv` (not "flags", which are the publisher's),
+  `reviewed.rules` (ids from a hash of the line, so two pull requests never take the same number), `reviewed.off`. The
+  proposals stay a batch step: a publisher writes `.tanakh/rules/proposals.json`, the reviewer accepts one in the editor
+  (Netlify runs no Python). `.choices`, `.flags`, `.trace` and the proposals are derived in CI. Not built yet: waits for
+  research's yes and a sample chapter (in `.local/`, never tracked).
+- **2026-12-12: New Testament chapters in the language repositories (make-tanakh-work's request; the user's go the same
+  day).** One repository per language holds both (gsw-be: JHN, EPH; bar-wien: MAT), with the same branches, roles and pull
+  requests. The format is unchanged (FORMAT.md section 3): `.align` counts compact-alignments' `_index` lists, which cover the
+  NT; a `.units` key is a span of MACULA Greek ids, the clause being greek-nt-clause-layout's `clause` column (on 9 lines with
+  none, the line's `first`) and the end its highest `last`, `/2` as in the Hebrew. The pin moves to v0.11 (5149284d; no NT
+  units existed): verses whose keys are the same as at the old pin, MAT 1057/1068, JHN 872/879, EPH 155/155.
+  `layout_keys.py` reads the Greek layout's one parquet for NT book folders; CI caches both pins. The editor: NT books sort
+  after the Tanakh's; the source side of an NT chapter is Greek (left to right, `lang="grc"`, the labels say Greek), in the
+  Hebrew side's shape, built by `tools/build_hebrew.py` (now both: the Greek layout's `clause` / `first` as key, Nestle 1904
+  surfaces, glosses and content flags from the pinned lexeme spine; 260 chapters, every layout word found). Read from
+  `GREEK` (bcv-commons/greek-nt-clauses, to be published; `revision` null until then) or DATA/hebrew/. Checked on a local
+  EPH 1 test repo (validate with Greek keys; the page shows Παῦλος / Paul ...). Next: the Greek dataset on Hugging Face (the
+  user's go), then make-tanakh's `publish_repo.py` with NT support and a dry run of gsw-be EPH.
 - **Moved and renamed (user, 2026-10-31):** make-tanakh-edit -> make-tanakh-review, its own repo at `~/dev/make-tanakh-review`
   (beside make-tanakh-grammar; git initialised, no commit, no remote). Settings renamed MTE_* -> MTR_*, cookies mte_* -> mtr_* (signing
   in again is needed once), the bot make-tanakh-review[bot]. Added: LICENSE (MIT, as make-tanakh-grammar), CLAUDE.md, netlify.toml,

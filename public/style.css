@@ -39,6 +39,7 @@ kbd { border: 1px solid var(--line); border-radius: 3px; padding: 0 4px; font-si
 .row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; padding: 4px; border-radius: 4px; }
 .row.changed { background: var(--changed); }
 .heb { font-family: "SBL Hebrew", "Ezra SIL", "Noto Serif Hebrew", serif; font-size: 20px; line-height: 1.4; }
+.heb.grc { font-family: "SBL Greek", "Gentium Plus", "Noto Serif", serif; font-size: 18px; }
 .heb .clause { display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .heb .w { display: inline-flex; flex-direction: column; align-items: center; }
 .heb .w .g { font: 11px/1.2 system-ui, sans-serif; color: var(--muted); }

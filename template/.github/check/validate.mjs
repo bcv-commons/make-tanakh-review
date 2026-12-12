@@ -8,7 +8,7 @@
 // Alternative drafts (`.tanakh/alternatives/<kind>/<BOOK>/<BOOK>_<CCC>.*`, FORMAT.md section 9) are chapters too and get every
 // chapter check, plus their own front matter keys.
 // --author: the pull request's author; a pull request by anyone but a publisher (.tanakh/publisher.json `publishers[].login`) that
-// touches the derived files (the alternatives, .tanakh/runs/, .tanakh/clause-features.json, .parts) gets a notice.
+// touches the derived files (the alternatives, .tanakh/runs/, .tanakh/clause-features.json, .parts, .choices, .flags, .trace, .tanakh/rules/proposals.json) gets a notice.
 // --repo: the repository's name (default: from GITHUB_REPOSITORY), which .tanakh/language.json must match.
 // The edit records (.tanakh/edits/, FORMAT.md section 10) and .tanakh/language.json (section 11) are checked for their form.
 // format.js and vendor/tokenize.js are copies of make-tanakh-review's src/lib/format.js and src/lib/vendor/tokenize.js (its
@@ -29,7 +29,8 @@ const ALT_DIR = ".tanakh/alternatives/", ALT_README = `${ALT_DIR}README.md`;
 const EDITS = /^\.tanakh\/edits\/([A-Z0-9]{3})\/\1_(\d{3})\/(\d{8}T\d{6}Z)-([A-Za-z0-9-]+)\.jsonl$/;
 const EDIT_OPS = new Set(["M", "R", "U", "WO"]);
 const EDIT_CATS = new Set(["SPELL", "TONE", "AFFIX", "FUNC", "WORD", "NEW", "ORDER", "SPLIT", "JOIN", "CHOICE", "OTHER"]);
-const DERIVED = (p) => p.startsWith(ALT_DIR) || p.startsWith(".tanakh/runs/") || p === ".tanakh/clause-features.json" || /\.parts$/.test(p);
+const DERIVED = (p) => p.startsWith(ALT_DIR) || p.startsWith(".tanakh/runs/") || p === ".tanakh/clause-features.json" || /\.(parts|choices|flags|trace)$/.test(p)
+  || p === ".tanakh/rules/proposals.json";
 const BOOK_DIR = /^[A-Z0-9]{3}\//;
 const SIDECARS = ["units", "notes", "align"];
 const NOTE_KINDS = new Set(["T", "E", "H", "N"]);
@@ -136,7 +137,7 @@ export function validate(files, { keys = null, changed = null, author = null, re
           if (layout) {
             const i = (layout[ref] || []).indexOf(k);
             if (i < 0) err(f("units"), `${ref}: ${k} is not a clause of ${c.book} ${ref} in the pinned layout (.tanakh/layout.json)`, line);
-            else if (i < at) err(f("units"), `${ref}: ${k} is out of Hebrew order`, line);
+            else if (i < at) err(f("units"), `${ref}: ${k} is out of the source's order (the layout's)`, line);
             else at = i;
           }
           for (const [a, b] of u.ranges || []) {
@@ -190,13 +191,13 @@ export function validate(files, { keys = null, changed = null, author = null, re
     if (readme === undefined) err(ALT_README, `missing: one line per kind of alternative draft (${[...kinds].sort().join(", ")})`);
     else for (const k of [...kinds].sort()) if (!readme.split("\n").some((l) => l.trim().startsWith(`- \`${k}\``))) err(ALT_README, `no line "- \`${k}\` (...)" for the alternative drafts in .tanakh/alternatives/${k}/`);
   }
-  for (const b of unchecked) notices.push({ file: b, msg: `${b}: not in the pinned Hebrew layout, its clause keys are not checked` });
+  for (const b of unchecked) notices.push({ file: b, msg: `${b}: not in the pinned layouts, its clause keys are not checked` });
 
   if (changed) {
     const pubs = publisherLogins(files.get(".tanakh/publisher.json"));
     const derived = changed.filter((p) => p && DERIVED(p));
     if (derived.length && !(author && pubs.includes(author)))
-      notices.push({ file: "", msg: `this pull request${author ? ` by ${author}` : ""} changes derived files (${derived.length}: the alternatives, .tanakh/runs/, clause-features.json, .parts): only the publishers${pubs.length ? ` (${pubs.join(", ")})` : ""} write them, they are never edited` });
+      notices.push({ file: "", msg: `this pull request${author ? ` by ${author}` : ""} changes derived files (${derived.length}: the alternatives, .tanakh/runs/, clause-features.json, .parts, .choices, .flags, .trace, rule proposals): only the publishers${pubs.length ? ` (${pubs.join(", ")})` : ""} write them, they are never edited` });
     const other = changed.filter((p) => p && !CHAPTER.test(p) && !DERIVED(p) && !EDITS.test(p));
     if (other.length) notices.push({ file: "", msg: `this pull request changes files other than chapter files (${other.join(", ")}): it is merged on github.com, not in the editor` });
   }

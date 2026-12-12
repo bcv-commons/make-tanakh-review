@@ -77,7 +77,7 @@ The compact-alignments working file as the drafting agents deliver it (make-tana
 20:2	010200020011-010200020031:0-3 010200020041-010200020091:4-9 010200020011-010200020031/2:10-14
 ```
 
-- One line per verse: `chapter:verse<TAB>key:range key:range ...`, the keys in **Hebrew order** (the layout's segment
+- One line per verse: `chapter:verse<TAB>key:range key:range ...`, the keys in **source order** (the layout's segment
   order). A key is the clause's **span** `first-last`: the MACULA word ids (CC BY 4.0, credited in LICENSE) of its first and
   last word (the last over all segments of a discontinuous clause). The first word is the clause's identity (the layout's
   clause key); the last word is the check: when the pinned layout is upgraded, a clause whose span no longer matches was
@@ -85,6 +85,14 @@ The compact-alignments working file as the drafting agents deliver it (make-tana
   `migrate_keys.py`: same / grown / split / merged / moved per old clause) rewrites the keys and nothing else in the file.
   Hebrew ids have 12 digits (book, chapter, verse, word, part), Greek ids 11 (no part: MACULA Greek keeps crasis forms such
   as kago as one token, so Greek needs no part digit).
+- **New Testament books** (agreed with make-tanakh-work 2026-12-12): the same files in the book's folder (`EPH/EPH_001.md`),
+  the keys from bcv-commons/greek-nt-clause-layout at its pinned revision, header `layout
+  bcv-commons/greek-nt-clause-layout@<revision>`. A Greek clause's identity is the layout's `clause` column (the MACULA Greek
+  id of the clause's first word; on the few lines with none, the line's own `first`); the span's end is the highest `last`
+  over the clause's lines, and a clause met again in the verse is `/2`, `/3` as in the Hebrew. John 1:1:
+  `43001001001-43001001005 43001001006-43001001012 43001001013-43001001017`. The `.align` ordinals count compact-alignments'
+  `_index/<BOOK>_keys.json` and `_fn_keys.json` as for the Hebrew. Only the layout's CC BY parts enter a repository, never
+  bcv-commons/greek-nt-clause-lines or clause-columns (CC BY-SA).
 - `key:a-b` the unit's tokens (inclusive); `key:a-b,c` scattered (the first range is where the unit's line begins);
   `key:=` a clause with no words of its own (shown with the line before it).
 - `key/2`, `key/3`: the layout's own second and third segment of a Hebrew clause that is discontinuous in the Hebrew (another
@@ -371,9 +379,54 @@ Written by the publisher beside a chapter, never edited:
 - Kinds ship only measured at 0.5 or more for that language and kind of draft (2026-11-17: `firm` / `soft`, 0.68 / 0.59;
   `nt-unused` and the rule checks not yet measured).
 
-## 16. The shape draft's trace (`.tanakh/alternatives/shape/<BOOK>/<BOOK>_<CCC>.trace`, make-tanakh-trace/1; proposed)
+## 16. What wrote each word (`<BOOK>_<CCC>.trace`, make-tanakh-trace/1; proposed, with make-tanakh-research 2026-11-30)
 
-Where each word of the `shape` alternative came from: JSON with a verse `hash` and per token `{"i": j, "from": "ref" | "lex" |
-"lex+affix" | "base", "clause": "<clause key>", "word": n}`, ids only, never text. For a team whose NT is not free the trace keeps
-`from` and drops `clause` and `word`. The editor shows it on hover over the alternative's words.
+Written by the publisher beside a chapter (the main draft) or beside an alternative (`.tanakh/alternatives/<kind>/<BOOK>/`),
+never edited. The editor reads it only when a reviewer opens the "why" view. **Ids and the engine's own words only, never the
+draft's text**: a word is found by its token index in the verse (the standard tokeniser of section 12), and the verse hash
+says whether the text is still the one the trace was made for.
 
+```json
+{
+  "format": "make-tanakh-trace/1", "draft": "main", "built": "YYYY-MM-DD",
+  "verses": {
+    "1:1": { "hash": "6ec2d3f5",
+             "words": [{ "i": 0, "part": "o010010010011", "role": "the part's word", "decision": "word (noun)",
+                         "by": ["R.swh.a3f2c1"], "how": "<short, the engine's account>" }],
+             "gaps":  [{ "after": 3, "part": "o010010010021", "decision": "add link (noun)", "by": [] }] } },
+  "rules": { "R.swh.a3f2c1": { "line": "<the rule in the rule language>", "english": "<a sentence>",
+                               "status": "data-backed" | "tendency (...)" | "decided by a reviewer",
+                               "evidence": "<places and share, counts only>", "from": "the finder" | "a reviewer",
+                               "paths": ["grc."] } },
+  "paths": { "grc.": "rules that read the Greek grammar behind the Hebrew" },
+  "facts": { "o010010010021": [["<fact id>", "<English name>", "<value>"]] },
+  "exception": "<how a 'not when' line is written: the template the editor fills>"
+}
+```
+
+- `words`: one entry per token the engine wrote; `i` the token index, `part` a MACULA Hebrew id (the clause layout's words),
+  `role` one of "the part's word", "added before", "added after", "the pair's linker", "a slot of the verb"; `by` the rules
+  behind it, empty when only the default (the commonest outcome) wrote it; `decision` the engine's name for the choice.
+- `gaps`: decisions that wrote nothing (a reviewer can say a word is missing there); `after` a token index, -1 = verse start.
+- `rules`: only the rules used in the chapter; an id stays while the rule's tests and outcome stay. `paths`: the kinds of
+  evidence a rule reads that a reviewer can switch off in one step, with their English names.
+- `facts`: per part that has a decision, the facts a "not when ..." exception can name (from MACULA and hebrew-clause-layout's
+  CC BY columns; never clause-columns' CC BY-SA values).
+- Counts only in `evidence` and `how` (no verse text, no references) for a team whose texts are not free. The shape
+  alternative's trace uses the same file with `role` "from the team's NT" | "lexeme" | "lexeme + affix" | "base" and no
+  rules.
+
+## 17. Rules the reviewers changed (`.tanakh/rules/`; proposed, with make-tanakh-research 2026-11-30)
+
+Written from the editor in a reviewer's save (a pull request like any edit; the team merges it); read by the drafting side
+before every draft. Undo = remove the line. Who and when: in the line and in git.
+
+- `wrong.tsv` ("wrong here"; not `.flags`, which are the publisher's): `ref<TAB>part<TAB>decision<TAB>right<TAB>date<TAB>login<TAB>note`,
+  `right` a word or `-` (nothing). No effect on a draft by itself.
+- `reviewed.rules`: `[R.<repo>.<6 hex of sha256 of the line>] <rule line>  # reviewed <date>, <login>: <note>`; a reviewed
+  rule wins over every found rule at the places it names.
+- `reviewed.off`: `<rule id>` or `path <prefix>` (`path grc.`), then `# off <date>, <login>`; that rule, or every found rule
+  that reads such evidence, is no longer used.
+- `proposals.json` (derived, by a publisher only): the exceptions the engine proposes from `wrong.tsv`, each
+  `{ "id", "decision", "line", "english", "covers": [<wrong.tsv refs and parts>], "also_changes": n,
+  "nt": { "places": n, "agree": share } }`; the reviewer accepts one (it becomes a `reviewed.rules` line) or none.

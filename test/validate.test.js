@@ -42,7 +42,7 @@ test("the .md: order, front matter, white space", () => {
 test(".units: keys in the layout, Hebrew order, no key twice, ranges in the verse, one unit per token", () => {
   const p = (from, to) => problems(repo(edit("units", from, to)));
   assert.match(p(`${D}:0-3`, `060010020011-060010020099:0-3`)[0], /JOS_001\.units:4 1:2: .* is not a clause of JOS 1:2/);
-  assert.match(p(`${A}:0-4 ${B}:5-8`, `${B}:0-4 ${A}:5-8`)[0], /out of Hebrew order/);
+  assert.match(p(`${A}:0-4 ${B}:5-8`, `${B}:0-4 ${A}:5-8`)[0], /out of the source.s order/);
   assert.match(p(`${C}:=`, `${B}:=`)[0], /twice/);
   assert.match(p(`${D}:0-3`, `${D}:0-4`)[0], /outside the verse \(4 tokens\)/);
   assert.match(p(`${B}:5-8`, `${B}:4-8`)[0], /token 4 is in two units/);
@@ -149,4 +149,17 @@ test(".parts: derived, a verse hash per row (stale = a notice), one cell per tok
   assert.deepEqual(joinPieces("nø:stem|:tone:tone-proh@4:\u0300;2:\u1DC4|qav:s0:m:-qav:verb"), { word: "nø\u0300qa\u1DC4v".normalize("NFC") });
   assert.match(joinPieces("nø:stem|:tone:x@9:\u0300|qav:s0").error, /outside the word/);
   assert.match(P([`1:1\t${h("1:1", V1)}\t${cells(["Efter:stem|:tone:H@1:\u0301", ...good.slice(1)])}`])[0], /the pieces give "Efteŕ"/);
+});
+
+test("a New Testament chapter: Greek keys of 11 digits, checked against the Greek layout's keys", () => {
+  const G = { [A]: "49001001001-49001001006", [B]: "49001001007-49001001014", [C]: "49001001015-49001001016", [D]: "49001002001-49001002005" };
+  const greek = (t) => Object.fromEntries(Object.entries(t).map(([ext, s]) => [ext,
+    Object.entries(G).reduce((x, [h, g]) => x.split(h).join(g), s).replace("book: JOS", "book: EPH").replace("hebrew-clause-layout", "greek-nt-clause-layout")]));
+  const nt = (t = greek(chapterFiles())) => new Map(Object.entries({ "README.md": "# x\n", ".tanakh/layout.json": "{}", ...files("EPH/EPH_001", t) }));
+  const keys = { EPH: { "1:1": [G[A], G[B], G[C]], "1:2": [G[D]] } };
+  assert.deepEqual(validate(nt(), { keys }).errors, []);
+  const wrong = greek(chapterFiles());
+  wrong.units = wrong.units.replace(`${G[D]}:`, "49001002001-49001002009:");
+  assert.match(validate(nt(wrong), { keys }).errors[0].msg, /is not a clause of EPH 1:2/);
+  assert.match(validate(nt(), { keys: KEYS }).notices.map((n) => n.msg).join("\n"), /EPH: not in the pinned layouts/);
 });
