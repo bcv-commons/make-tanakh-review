@@ -485,10 +485,14 @@ In detail (2026-11-03, as the code expects it):
   `layout_keys.py` reads the Greek layout's one parquet for NT book folders; CI caches both pins. The editor: NT books sort
   after the Tanakh's; the source side of an NT chapter is Greek (left to right, `lang="grc"`, the labels say Greek), in the
   Hebrew side's shape, built by `tools/build_hebrew.py` (now both: the Greek layout's `clause` / `first` as key, Nestle 1904
-  surfaces, glosses and content flags from the pinned lexeme spine; 260 chapters, every layout word found). Read from
-  `GREEK` (bcv-commons/greek-nt-clauses, to be published; `revision` null until then) or DATA/hebrew/. Checked on a local
-  EPH 1 test repo (validate with Greek keys; the page shows Παῦλος / Paul ...). Next: the Greek dataset on Hugging Face (the
-  user's go), then make-tanakh's `publish_repo.py` with NT support and a dry run of gsw-be EPH.
+  surfaces, glosses and content flags from the pinned lexeme spine; 260 chapters, every layout word found). Checked on a
+  local EPH 1 test repo (validate with Greek keys; the page shows Παῦλος / Paul ...). The site reads bcv-commons/greek-nt-clauses
+  (published by geza, formerly bcv-query, revision 058ffd33; identical to our build in all 260 chapters, minus the glosses: the
+  dataset carries no English) and joins each word's gloss from MACULA Greek's Nestle1904 lowfat file of the book (commit
+  8423afe4; the same glosses as the spine's, 2419 of 2419 in EPH). A book's file is large (Matthew 13 MB), so a page waits at
+  most 4 s for it the first time and shows the Greek without glosses. The same day: make-tanakh's `publish_repo.py` v0.16.0
+  writes NT chapters; gsw-be and bar-wien took the template (pull requests 2 and 1, CI green); bar-wien's MAT dry run (28
+  chapters) passed our check with the Greek keys and in the editor.
 - **Moved and renamed (user, 2026-10-31):** make-tanakh-edit -> make-tanakh-review, its own repo at `~/dev/make-tanakh-review`
   (beside make-tanakh-grammar; git initialised, no commit, no remote). Settings renamed MTE_* -> MTR_*, cookies mte_* -> mtr_* (signing
   in again is needed once), the bot make-tanakh-review[bot]. Added: LICENSE (MIT, as make-tanakh-grammar), CLAUDE.md, netlify.toml,

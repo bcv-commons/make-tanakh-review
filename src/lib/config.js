@@ -163,17 +163,50 @@ export async function hebrew(book, chapter) {
   return out;
 }
 
-// The Greek side of a New Testament chapter (2026-12-12), in the same shape: per verse the greek-nt-clause-layout's segments
-// (key: the layout's `clause`, or the line's `first`), each word's MACULA Greek id, Nestle 1904 surface, English gloss and content
-// flag, built by tools/build_hebrew.py from the pinned layout and lexeme spine (both CC BY 4.0). Published at GREEK once it is
-// on Hugging Face (`revision` set); until then, and without the network, DATA/hebrew/<BOOK>/<CCC>.json from that tool.
-export const GREEK = { dataset: "bcv-commons/greek-nt-clauses", revision: null };
+// The Greek side of a New Testament chapter (2026-12-12), in the Hebrew side's shape: bcv-commons/greek-nt-clauses (published by
+// geza, formerly bcv-query, from greek-nt-clause-layout v0.11 and the lexeme spine; schema 1: per verse the layout's segments,
+// key = the layout's `clause` or the segment's first word, each word's MACULA Greek id, Nestle 1904 surface and content flag;
+// CC BY 4.0) at a pinned revision, with each word's English gloss joined from MACULA Greek itself (the `gloss` of its <w>, in
+// the book's Nestle1904 lowfat file at a pinned commit of Clear-Bible/macula-greek; CC BY 4.0; the same glosses as the spine's).
+// Without the network: DATA/hebrew/<BOOK>/<CCC>.json (tools/build_hebrew.py, glosses included).
+export const GREEK = { dataset: "bcv-commons/greek-nt-clauses", revision: "058ffd330358cbce58e4f1fb5c2ce8ff380ca47d" };
+export const MACULA_GREEK = { repo: "Clear-Bible/macula-greek", commit: "8423afe47b9e8f24b7772e808af45c7159a6fe7e" };
+const GREEK_FILES = ["matthew", "mark", "luke", "john", "acts", "romans", "1corinthians", "2corinthians", "galatians", "ephesians",
+  "philippians", "colossians", "1thessalonians", "2thessalonians", "1timothy", "2timothy", "titus", "philemon", "hebrews", "james",
+  "1peter", "2peter", "1john", "2john", "3john", "jude", "revelation"];
+// MACULA Greek's file of a book: Nestle1904/lowfat/<nn>-<name>.xml (one per book)
+export const maculaGreekFile = (book) => {
+  const i = NT_BOOKS.indexOf(book);
+  return i < 0 ? null : `Nestle1904/lowfat/${String(i + 1).padStart(2, "0")}-${GREEK_FILES[i]}.xml`;
+};
+// { word id: gloss } from a MACULA Greek lowfat file: every <w xml:id="n<id>" ... gloss="..."> (attributes in any order)
+export function maculaGreekGlosses(xml) {
+  const out = {};
+  for (const m of xml.matchAll(/<w\s[^>]*>/g)) {
+    const id = /xml:id="n(\d{11})"/.exec(m[0]), g = /\sgloss="([^"]*)"/.exec(m[0]);
+    if (id && g) out[id[1]] = unescape(g[1]);
+  }
+  return out;
+}
 async function greek(book, chapter, none) {
-  const G = GREEK, name = `${book}/${ccc(chapter)}.json`;
-  const ch = G.revision ? await keep(`greek-nt/${G.revision}`, name,
-    `https://huggingface.co/datasets/${G.dataset}/resolve/${G.revision}/data/${name}`, JSON.parse) : null;
-  if (ch && typeof ch.verses === "object") return { ...ch, lang: "grc" };
-  try { return { ...JSON.parse(fs.readFileSync(path.join(DATA, "hebrew", book, `${ccc(chapter)}.json`), "utf8")), lang: "grc" }; } catch { return none; }
+  const G = GREEK, M = MACULA_GREEK, name = `${book}/${ccc(chapter)}.json`;
+  // a book's MACULA file is large (Matthew 13 MB): a page waits at most 4 s for it the first time and shows the Greek without
+  // glosses; the fetch goes on and is kept for the next page
+  const glossesOf = keep(`macula-greek-glosses/${M.commit}`, `${book}.json`,
+    `https://raw.githubusercontent.com/${M.repo}/${M.commit}/${maculaGreekFile(book)}`, maculaGreekGlosses);
+  const [ch, glosses] = await Promise.all([
+    keep(`greek-nt/${G.revision}`, name, `https://huggingface.co/datasets/${G.dataset}/resolve/${G.revision}/data/${name}`, JSON.parse),
+    Promise.race([glossesOf, new Promise((ok) => setTimeout(() => ok(null), 4000).unref?.())]),
+  ]);
+  if (!ch || typeof ch.verses !== "object") {
+    try { return { ...JSON.parse(fs.readFileSync(path.join(DATA, "hebrew", book, `${ccc(chapter)}.json`), "utf8")), lang: "grc" }; } catch { return none; }
+  }
+  const out = { ...structuredClone(ch), lang: "grc" };
+  for (const clauses of Object.values(out.verses)) for (const c of clauses) {
+    c.kind = c.kind || ""; c.rule = c.rule || "";
+    for (const w of c.words || []) w.gloss = (glosses && glosses[w.id]) || "";
+  }
+  return out;
 }
 
 // compact-alignments' source index of a book ({ keys, fn }: "BOOK c:v" -> [MACULA key, ...]; the .align ordinals count these

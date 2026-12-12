@@ -1,5 +1,5 @@
-// New Testament books (2026-12-12): the source side is Greek, read from DATA/hebrew/<BOOK>/<CCC>.json (tools/build_hebrew.py)
-// until the published dataset is pinned; NT books sort after the Tanakh's.
+// New Testament books (2026-12-12): the source side is Greek (bcv-commons/greek-nt-clauses with MACULA Greek's glosses, or
+// DATA/hebrew/<BOOK>/<CCC>.json from tools/build_hebrew.py without the network); NT books sort after the Tanakh's.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import fs from "node:fs";
@@ -13,7 +13,11 @@ test("NT books: Greek source, menu order, no MACULA Hebrew file", async () => {
     verses: { 1: [{ key: "49001001001", kind: "VC", rule: "", words: [{ id: "49001001001", surface: "Παῦλος", gloss: "Paul", content: true }] }] } };
   fs.writeFileSync(path.join(dir, "hebrew", "EPH", "001.json"), JSON.stringify(ch));
   process.env.MTR_DATA = dir;
-  const { hebrew, sourceLang, BOOK_ORDER, maculaFile } = await import("../src/lib/config.js?greek");
+  const { hebrew, sourceLang, BOOK_ORDER, maculaFile, maculaGreekFile, maculaGreekGlosses } = await import("../src/lib/config.js?greek");
+  assert.equal(maculaGreekFile("EPH"), "Nestle1904/lowfat/10-ephesians.xml");
+  assert.equal(maculaGreekFile("GEN"), null);
+  assert.deepEqual(maculaGreekGlosses('<w ref="EPH 1:1!1" gloss="Paul" xml:id="n49001001001">Παῦλος</w><w xml:id="n49001001002" gloss="an &amp; apostle">'),
+    { "49001001001": "Paul", "49001001002": "an & apostle" });
   assert.equal(sourceLang("EPH"), "grc");
   assert.equal(sourceLang("GEN"), "hbo");
   assert.ok(BOOK_ORDER.indexOf("MAL") < BOOK_ORDER.indexOf("MAT"));
@@ -21,5 +25,4 @@ test("NT books: Greek source, menu order, no MACULA Hebrew file", async () => {
   const got = await hebrew("EPH", 1);
   assert.equal(got.lang, "grc");
   assert.equal(got.verses[1][0].words[0].surface, "Παῦλος");
-  assert.deepEqual((await hebrew("JHN", 1)).verses, {});   // not built: empty, no error
 });
