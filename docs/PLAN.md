@@ -493,6 +493,11 @@ In detail (2026-11-03, as the code expects it):
   most 4 s for it the first time and shows the Greek without glosses. The same day: make-tanakh's `publish_repo.py` v0.16.0
   writes NT chapters; gsw-be and bar-wien took the template (pull requests 2 and 1, CI green); bar-wien's MAT dry run (28
   chapters) passed our check with the Greek keys and in the editor.
+- **2026-12-18: the format check does not start by itself in new repositories (make-tanakh-work's report, checked).** In 14 new
+  repositories (template 0a84e7f) the first push started no run, as in dan and pfl before; the cause is not known. A commit that
+  touches `validate.yml`, by pull request, starts it (seen on all 14). `tools/check_workflow.sh <repo> ...` reports it, `--open`
+  makes the pull request; a run by hand does not satisfy the required check. No list of repositories to keep: the editor lists
+  what has the topic.
 - **Moved and renamed (user, 2026-10-31):** make-tanakh-edit -> make-tanakh-review, its own repo at `~/dev/make-tanakh-review`
   (beside make-tanakh-grammar; git initialised, no commit, no remote). Settings renamed MTE_* -> MTR_*, cookies mte_* -> mtr_* (signing
   in again is needed once), the bot make-tanakh-review[bot]. Added: LICENSE (MIT, as make-tanakh-grammar), CLAUDE.md, netlify.toml,

@@ -276,7 +276,9 @@ a better one exists (a registered variant), in a pull request. Its rules (checke
 
 The publisher keeps the tags: it writes `language.json` with the first push and keeps the list of planned repositories. A dialect's editor
 falls back on its language's glosses (section 8: lexeme-aligner's editions of `code`). Written when the repository is made
-by the publisher with the first push (the repository itself: `tools/new_languages.sh`).
+by the publisher with the first push (the repository itself: `tools/new_languages.sh`). After that push, make-tanakh-review's
+`tools/check_workflow.sh <repository>` says whether GitHub has started the format check there; where it has not, `--open` makes
+the one-line pull request that starts it.
 
 ## 12. Word parts (`<BOOK>_<CCC>.parts`, derived; make-tanakh-parts/1, agreed with make-tanakh-grammar 2026-11-10)
 

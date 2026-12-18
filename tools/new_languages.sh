@@ -7,6 +7,8 @@
 # A name is the ISO 639-3 code, or the code and a dialect's place tag (gsw-be). The App is installed on all of the org's
 # repositories, so a new repo is in the editor as soon as it has the topic and a main branch. Organisation admins and the App
 # skip the rules, so the publisher's first push may come before or after this.
+# Some minutes after the publisher's first push: sh tools/check_workflow.sh <the same names> (GitHub may not start the format
+# check in a new repository by itself).
 set -e
 ORG=${ORG:-global-tanakh}; RULES=$(cd "$(dirname "$0")" && pwd)/ruleset.json
 [ $# -gt 0 ] || { echo "usage: sh tools/new_languages.sh <code>[-<variety>] ..." >&2; exit 1; }
